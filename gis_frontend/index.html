@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GIS Map</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css"/>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+
+        /* Sidebar pink pastel */
+        #sidebar {
+            width: 330px;
+            background: #ffe3ec;   /* soft pink pastel */
+            padding: 22px;
+            box-shadow: 2px 0 12px rgba(0,0,0,0.10);
+            z-index: 1000;
+            overflow-y: auto;
+            border-right: 2px solid #ffbcd6;
+        }
+
+        #sidebar h2 {
+            margin-top: 0;
+            color: #b84c74;
+        }
+
+        label {
+            font-weight: bold;
+            margin-top: 14px;
+            display: block;
+            color: #a03f62;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 6px;
+            border: 2px solid #ffbcd6;
+            border-radius: 8px;
+            background: #fff0f6;
+        }
+
+        button {
+            width: 100%;
+            padding: 11px;
+            margin-top: 14px;
+            background: #ff8fb1;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #ff6f98;
+        }
+
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+
+        /* Tombol delete dalam popup */
+        .delete-btn {
+            background: #ff4d6d;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 6px;
+            display: inline-block;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar">
+    <h2>Tambah Lokasi</h2>
+
+    <label>Nama Lokasi:</label>
+    <input type="text" id="locName" placeholder="Contoh: Rumah Sakit">
+
+    <label>Latitude:</label>
+    <input type="text" id="latBox" readonly>
+
+    <label>Longitude:</label>
+    <input type="text" id="lngBox" readonly>
+
+    <button onclick="saveLocation()">Simpan Lokasi</button>
+</div>
+
+<!-- Peta -->
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+
+<script>
+
+    const map = L.map("map").setView([-6.914744, 107.609810], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+
+    let clickedLat = null;
+    let clickedLng = null;
+
+    map.on("click", (e) => {
+        clickedLat = e.latlng.lat;
+        clickedLng = e.latlng.lng;
+
+        document.getElementById("latBox").value = clickedLat;
+        document.getElementById("lngBox").value = clickedLng;
+    });
+
+
+    // ============================
+    // Simpan lokasi ke database
+    // ============================
+    function saveLocation() {
+        const name = document.getElementById("locName").value;
+
+        if (!clickedLat || !clickedLng) {
+            alert("Klik peta dulu untuk memilih koordinat.");
+            return;
+        }
+
+        fetch("http://localhost:5000/locations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name,
+                latitude: clickedLat,
+                longitude: clickedLng
+            })
+        })
+            .then(res => res.json())
+            .then(() => {
+                alert("Lokasi berhasil disimpan!");
+                loadMarkers();
+            });
+    }
+
+
+    // ========================================
+    // DELETE lokasi
+    // ========================================
+    function deleteLocation(id) {
+        fetch(`http://localhost:5000/locations/${id}`, {
+            method: "DELETE",
+        })
+        .then(res => res.json())
+        .then(() => {
+            alert("Lokasi berhasil dihapus!");
+            loadMarkers();  // refresh marker
+        });
+    }
+
+
+    // ========================================
+    // Load marker dan tampilkan tombol delete
+    // ========================================
+    let markersLayer = L.layerGroup().addTo(map);
+
+    function loadMarkers() {
+        markersLayer.clearLayers();
+
+        fetch("http://localhost:5000/locations")
+            .then(res => res.json())
+            .then(data => {
+                data.forEach(loc => {
+                    const marker = L.marker([loc.latitude, loc.longitude]);
+
+                    marker.bindPopup(`
+                        <b>${loc.name}</b><br>
+                        <button class="delete-btn" onclick="deleteLocation('${loc._id}')">
+                            Hapus Lokasi
+                        </button>
+                    `);
+
+                    markersLayer.addLayer(marker);
+                });
+            });
+    }
+
+    loadMarkers();
+
+</script>
+
+</body>
+</html>
