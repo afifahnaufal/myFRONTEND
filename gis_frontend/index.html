@@ -135,7 +135,7 @@
             return;
         }
 
-        fetch("http://localhost:5000/locations", {
+        fetch("https://mybackend-production-5d3d.up.railway.app/locations", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -156,7 +156,7 @@
     // DELETE lokasi
     // ========================================
     function deleteLocation(id) {
-        fetch(`http://localhost:5000/locations/${id}`, {
+        fetch(`https://mybackend-production-5d3d.up.railway.app/locations/${id}`, {
             method: "DELETE",
         })
         .then(res => res.json())
@@ -175,7 +175,7 @@
     function loadMarkers() {
         markersLayer.clearLayers();
 
-        fetch("http://localhost:5000/locations")
+        fetch("https://mybackend-production-5d3d.up.railway.app/locations")
             .then(res => res.json())
             .then(data => {
                 data.forEach(loc => {
